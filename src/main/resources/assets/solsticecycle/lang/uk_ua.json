@@ -1,0 +1,21 @@
+{
+  "solsticecycle.config.title": "Solstice Cycle",
+  "solsticecycle.config.seasonalDaylight": "Сезонна тривалість дня",
+  "solsticecycle.config.seasonalSunAngle": "Сезонний кут сонця",
+  "solsticecycle.config.customLatitude": "Власна широта: %s°",
+  "solsticecycle.config.serverControlled": "Керується сервером",
+  "solsticecycle.config.serverControlledHint": "Ці налаштування керуються сервером\nі не можуть бути змінені клієнтами.",
+  "solsticecycle.config.joinWorld": "Доступно лише у світі",
+  "solsticecycle.config.joinWorldHint": "Зайдіть у світ, щоб змінити ці налаштування.\nВони зберігаються для кожного світу.",
+  "solsticecycle.preset.custom": "Власна",
+  "solsticecycle.preset.default": "За замовчуванням",
+  "solsticecycle.preset.moscow": "Москва",
+  "solsticecycle.preset.saint_petersburg": "Санкт-Петербург",
+  "solsticecycle.preset.london": "Лондон",
+  "solsticecycle.preset.reykjavik": "Рейк'явік",
+  "solsticecycle.preset.tromso": "Тромсьо (полярний день/ніч)",
+  "solsticecycle.preset.equator": "Екватор",
+  "solsticecycle.command.reloaded": "Конфіг Solstice Cycle перезавантажено та синхронізовано",
+  "solsticecycle.command.synced": "Конфіг Solstice Cycle синхронізовано з усіма гравцями",
+  "solsticecycle.command.reloadFailed": "Solstice Cycle: не вдалося перезавантажити %s (файл відсутній або недійсний)"
+}

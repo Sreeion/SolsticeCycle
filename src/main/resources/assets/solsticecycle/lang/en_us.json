@@ -1,0 +1,21 @@
+{
+  "solsticecycle.config.title": "Solstice Cycle",
+  "solsticecycle.config.seasonalDaylight": "Seasonal day length",
+  "solsticecycle.config.seasonalSunAngle": "Seasonal sun angle",
+  "solsticecycle.config.customLatitude": "Custom latitude: %s°",
+  "solsticecycle.config.serverControlled": "Controlled by the server",
+  "solsticecycle.config.serverControlledHint": "These settings are managed by the server\nand cannot be changed by clients.",
+  "solsticecycle.config.joinWorld": "Available in-game only",
+  "solsticecycle.config.joinWorldHint": "Join a world to change these settings.\nThey are saved per world.",
+  "solsticecycle.preset.custom": "Custom",
+  "solsticecycle.preset.default": "Default",
+  "solsticecycle.preset.moscow": "Moscow",
+  "solsticecycle.preset.saint_petersburg": "Saint Petersburg",
+  "solsticecycle.preset.london": "London",
+  "solsticecycle.preset.reykjavik": "Reykjavik",
+  "solsticecycle.preset.tromso": "Tromso (polar day/night)",
+  "solsticecycle.preset.equator": "Equator",
+  "solsticecycle.command.reloaded": "Solstice Cycle config reloaded and synced",
+  "solsticecycle.command.synced": "Solstice Cycle config synced to all players",
+  "solsticecycle.command.reloadFailed": "Solstice Cycle: could not reload %s (missing or invalid)"
+}
