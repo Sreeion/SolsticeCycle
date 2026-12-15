@@ -61,10 +61,6 @@ public class Config {
             .comment("Whether the length of day and night changes with the seasons (requires Serene Seasons).")
             .define("seasonalDaylight", true);
 
-    private static final ModConfigSpec.BooleanValue SEASONAL_SUN_ANGLE = BUILDER
-            .comment("Whether the sun's daily arc tilts with the seasons, like at different latitudes.")
-            .define("seasonalSunAngle", true);
-
     private static final ModConfigSpec.ConfigValue<String> LATITUDE_PRESET = BUILDER
             .comment("Latitude preset: custom, moscow, saint_petersburg, london, reykjavik, tromso, equator.")
             .define("latitudePreset", "default", Config::isValidPreset);
@@ -76,7 +72,6 @@ public class Config {
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static boolean seasonalDaylight;
-    public static boolean seasonalSunAngle;
     /** Effective latitude in degrees, resolved from the preset or the custom value. */
     public static double latitude;
 
@@ -97,7 +92,6 @@ public class Config {
     private static boolean clientSynced;
     private static boolean pendingUnsaved;
     private static boolean syncedDaylight = true;
-    private static boolean syncedSunAngle = true;
     private static String syncedPresetId = "default";
     private static double syncedCustomLatitude = 45.0;
 
@@ -127,7 +121,6 @@ public class Config {
         // settings instead of stale pre-world choices.
         if (event instanceof ModConfigEvent.Unloading) {
             syncedDaylight = seasonalDaylight;
-            syncedSunAngle = seasonalSunAngle;
             syncedPresetId = resolvedPresetId;
             syncedCustomLatitude = resolvedCustomLatitude;
             return;
@@ -136,7 +129,6 @@ public class Config {
         // into the freshly loaded spec so they persist for this world.
         if (pendingUnsaved && !clientSynced) {
             SEASONAL_DAYLIGHT.set(syncedDaylight);
-            SEASONAL_SUN_ANGLE.set(syncedSunAngle);
             LATITUDE_PRESET.set(syncedPresetId);
             LATITUDE.set(syncedCustomLatitude);
             pendingUnsaved = false;
@@ -160,7 +152,6 @@ public class Config {
             return;
         }
         seasonalDaylight = SEASONAL_DAYLIGHT.get();
-        seasonalSunAngle = SEASONAL_SUN_ANGLE.get();
         resolvedPresetId = LATITUDE_PRESET.get();
         resolvedCustomLatitude = LATITUDE.get();
         LatitudePreset preset = LatitudePreset.byId(resolvedPresetId);
@@ -187,7 +178,6 @@ public class Config {
 
     private static void applySyncedValues() {
         seasonalDaylight = syncedDaylight;
-        seasonalSunAngle = syncedSunAngle;
         resolvedPresetId = syncedPresetId;
         resolvedCustomLatitude = syncedCustomLatitude;
         LatitudePreset preset = LatitudePreset.byId(resolvedPresetId);
@@ -199,13 +189,12 @@ public class Config {
      * SERVER-type spec is not loaded; setters update the synced copy instead of
      * writing to the (absent) spec file.
      */
-    public static void applyServerSync(boolean daylight, boolean sunAngle, String presetId, double customLatitude) {
+    public static void applyServerSync(boolean daylight, String presetId, double customLatitude) {
         // On an integrated server (singleplayer/LAN host) the SERVER spec is
         // loaded locally, so keep writing to it; only a pure client relies on
         // the synced values.
         clientSynced = !SPEC.isLoaded();
         syncedDaylight = daylight;
-        syncedSunAngle = sunAngle;
         syncedPresetId = presetId;
         syncedCustomLatitude = customLatitude;
         // Always apply: the payload is the authoritative server state. On a
@@ -223,17 +212,6 @@ public class Config {
             pendingUnsaved = true;
         } else {
             SEASONAL_DAYLIGHT.set(value);
-        }
-        reload();
-        saveServerConfig();
-    }
-
-    public static void setSeasonalSunAngle(boolean value) {
-        if (useSyncedValues()) {
-            syncedSunAngle = value;
-            pendingUnsaved = true;
-        } else {
-            SEASONAL_SUN_ANGLE.set(value);
         }
         reload();
         saveServerConfig();
@@ -285,14 +263,10 @@ public class Config {
                      com.electronwill.nightconfig.core.file.FileConfig.builder(path).sync().build()) {
             file.load();
             Object daylight = file.get("seasonalDaylight");
-            Object sunAngle = file.get("seasonalSunAngle");
             Object preset = file.get("latitudePreset");
             Object latitude = file.get("latitude");
             if (daylight instanceof Boolean b) {
                 SEASONAL_DAYLIGHT.set(b);
-            }
-            if (sunAngle instanceof Boolean b) {
-                SEASONAL_SUN_ANGLE.set(b);
             }
             if (preset instanceof String id && isValidPreset(id)) {
                 LATITUDE_PRESET.set(id);
@@ -310,6 +284,6 @@ public class Config {
     /** Snapshot of the current effective values for the sync payload. */
     public static org.sreeion.solsticecycle.network.ConfigSyncPayload syncPayload() {
         return new org.sreeion.solsticecycle.network.ConfigSyncPayload(
-                seasonalDaylight, seasonalSunAngle, latitudePresetId(), customLatitude());
+                seasonalDaylight, latitudePresetId(), customLatitude());
     }
 }

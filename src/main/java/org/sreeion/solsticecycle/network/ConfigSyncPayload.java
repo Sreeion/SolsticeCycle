@@ -10,7 +10,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.sreeion.solsticecycle.Config;
 import org.sreeion.solsticecycle.Main;
 
-public record ConfigSyncPayload(boolean seasonalDaylight, boolean seasonalSunAngle,
+public record ConfigSyncPayload(boolean seasonalDaylight,
                                 String latitudePreset, double customLatitude)
         implements CustomPacketPayload {
 
@@ -20,12 +20,10 @@ public record ConfigSyncPayload(boolean seasonalDaylight, boolean seasonalSunAng
     public static final StreamCodec<RegistryFriendlyByteBuf, ConfigSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buf, payload) -> {
                 buf.writeBoolean(payload.seasonalDaylight);
-                buf.writeBoolean(payload.seasonalSunAngle);
                 ByteBufCodecs.STRING_UTF8.encode(buf, payload.latitudePreset);
                 buf.writeDouble(payload.customLatitude);
             },
             buf -> new ConfigSyncPayload(
-                    buf.readBoolean(),
                     buf.readBoolean(),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     buf.readDouble()));
@@ -37,7 +35,7 @@ public record ConfigSyncPayload(boolean seasonalDaylight, boolean seasonalSunAng
 
     public static void handle(ConfigSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> Config.applyServerSync(
-                payload.seasonalDaylight(), payload.seasonalSunAngle(),
+                payload.seasonalDaylight(),
                 payload.latitudePreset(), payload.customLatitude()));
     }
 

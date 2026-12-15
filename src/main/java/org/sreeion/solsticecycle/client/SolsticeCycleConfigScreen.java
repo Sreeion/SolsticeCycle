@@ -24,7 +24,6 @@ public class SolsticeCycleConfigScreen extends Screen {
 
     private final Screen parent;
     private Button daylightButton;
-    private Button sunAngleButton;
     private final List<PresetButton> presetButtons = new ArrayList<>();
     private LatitudeSlider latitudeSlider;
     private Button doneButton;
@@ -70,16 +69,6 @@ public class SolsticeCycleConfigScreen extends Screen {
                         })
                 .bounds(left, y, PANEL_WIDTH, BUTTON_HEIGHT)
                 .build());
-        y += BUTTON_HEIGHT + SPACING;
-
-        sunAngleButton = addRenderableWidget(Button.builder(
-                        toggleLabel("solsticecycle.config.seasonalSunAngle", Config.seasonalSunAngle),
-                        b -> {
-                            Config.setSeasonalSunAngle(!Config.seasonalSunAngle);
-                            refresh();
-                        })
-                .bounds(left, y, PANEL_WIDTH, BUTTON_HEIGHT)
-                .build());
         y += BUTTON_HEIGHT + SPACING + 6;
 
         presetButtons.clear();
@@ -114,7 +103,6 @@ public class SolsticeCycleConfigScreen extends Screen {
 
     private void refresh() {
         daylightButton.setMessage(toggleLabel("solsticecycle.config.seasonalDaylight", Config.seasonalDaylight));
-        sunAngleButton.setMessage(toggleLabel("solsticecycle.config.seasonalSunAngle", Config.seasonalSunAngle));
         for (PresetButton button : presetButtons) {
             button.updateLabel();
         }

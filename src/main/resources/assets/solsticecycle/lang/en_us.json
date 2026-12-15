@@ -1,7 +1,6 @@
 {
   "solsticecycle.config.title": "Solstice Cycle",
   "solsticecycle.config.seasonalDaylight": "Seasonal day length",
-  "solsticecycle.config.seasonalSunAngle": "Seasonal sun angle",
   "solsticecycle.config.customLatitude": "Custom latitude: %s°",
   "solsticecycle.config.serverControlled": "Controlled by the server",
   "solsticecycle.config.serverControlledHint": "These settings are managed by the server\nand cannot be changed by clients.",

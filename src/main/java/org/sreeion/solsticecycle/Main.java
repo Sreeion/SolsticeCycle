@@ -50,7 +50,6 @@ public class Main {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
             PacketDistributor.sendToPlayer(player, new ConfigSyncPayload(
                     Config.seasonalDaylight,
-                    Config.seasonalSunAngle,
                     Config.latitudePresetId(),
                     Config.customLatitude()));
         }
