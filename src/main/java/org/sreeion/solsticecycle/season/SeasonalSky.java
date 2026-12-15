@@ -14,6 +14,8 @@ public final class SeasonalSky {
     // dayTime at which the sun crosses the meridian (solar noon).
     private static final long NOON_TICKS = 6000L;
     private static final int SUB_SEASONS_PER_YEAR = 12;
+    /** Fixed yaw applied to the whole celestial sphere, in degrees. */
+    public static final float CELESTIAL_YAW_DEG = 180.0f;
 
     public record Params(double yearProgress, double declinationDeg, double sunTiltDeg) {
     }
@@ -45,7 +47,7 @@ public final class SeasonalSky {
     }
 
     private static Params compute(Level level) {
-        if (!Config.seasonalDaylight && !Config.seasonalSunAngle) {
+        if (!Config.seasonalDaylight) {
             return null;
         }
         ISeasonState state;
@@ -91,8 +93,7 @@ public final class SeasonalSky {
     }
 
     public static Quaternionf celestialRotation(Level level) {
-        if (!Config.seasonalDaylight || !Config.seasonalSunAngle
-                || level.dimensionType().hasFixedTime()) {
+        if (!Config.seasonalDaylight || level.dimensionType().hasFixedTime()) {
             return null;
         }
         Params params = params(level);
@@ -107,7 +108,8 @@ public final class SeasonalSky {
                 (float) Math.cos(phi), (float) Math.sin(phi), 0.0f);
         // Noon tilt places the sun at elevation 90 - latitude + declination.
         rotation.mul(Axis.ZP.rotationDegrees((float) params.sunTiltDeg()));
-        return rotation;
+        // Fixed yaw of the whole celestial sphere about the vertical axis.
+        return new Quaternionf().rotationY((float) Math.toRadians(CELESTIAL_YAW_DEG)).mul(rotation);
     }
 
     public static Quaternionf sunsetFanAlignment(Level level) {
@@ -168,9 +170,6 @@ public final class SeasonalSky {
     }
 
     public static Double sunTiltDeg(Level level) {
-        if (!Config.seasonalSunAngle) {
-            return null;
-        }
         Params params = params(level);
         return params == null ? null : params.sunTiltDeg();
     }

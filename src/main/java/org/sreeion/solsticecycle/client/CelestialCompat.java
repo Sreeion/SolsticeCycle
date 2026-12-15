@@ -77,8 +77,10 @@ public final class CelestialCompat {
         // (n is the diurnal rotation axis used by SeasonalSky.celestialRotation).
         Vector3f sunR = transform(c0, celestial.transform(new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f()));
         double phi = Math.toRadians(Config.latitude);
-        Vector3f poleR = transform(c0,
-                new Vector3f((float) Math.cos(phi), (float) Math.sin(phi), 0.0f));
+        Vector3f pole = new Quaternionf()
+                .rotationY((float) Math.toRadians(SeasonalSky.CELESTIAL_YAW_DEG))
+                .transform(new Vector3f((float) Math.cos(phi), (float) Math.sin(phi), 0.0f), new Vector3f());
+        Vector3f poleR = transform(c0, pole);
 
         // Vanilla frame at the current (seasonally remapped) time of day:
         // sun = C0 * XP(skyAngle*360) * +Y, pole = C0 * x (XP fixes x).
