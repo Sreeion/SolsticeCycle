@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.sreeion.solsticecycle.client.CelestialCompat;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
 /**
@@ -50,6 +51,21 @@ public abstract class IrisCelestialUniformsMixin {
         Vector4f pos = realPosition(SeasonalSky.isSunUp(level) ? 100.0f : -100.0f, false);
         if (pos != null) {
             cir.setReturnValue(pos);
+        }
+    }
+
+    /**
+     * Complementary-family packs derive the entire sun (direction, day/night
+     * flips, moon timing) from the {@code sunAngle} uniform alone. When such a
+     * pack is active this returns a synthetic angle that inverts the pack's
+     * GLSL chain so it lands on the real seasonal sun; other packs and the
+     * inactive model keep Iris's original value.
+     */
+    @Inject(method = "getSunAngle", at = @At("HEAD"), cancellable = true, remap = false)
+    private static void solsticecycle$sunAngle(CallbackInfoReturnable<Float> cir) {
+        float angle = CelestialCompat.sunAngle();
+        if (!Float.isNaN(angle)) {
+            cir.setReturnValue(angle);
         }
     }
 

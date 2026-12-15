@@ -1,6 +1,7 @@
 package org.sreeion.solsticecycle.client;
 
 import com.mojang.math.Axis;
+import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.Minecraft;
@@ -9,6 +10,9 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import java.util.Locale;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 import org.sreeion.solsticecycle.Config;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
@@ -22,6 +26,9 @@ import org.sreeion.solsticecycle.season.SeasonalSky;
  * when this class is loaded.
  */
 public final class CelestialCompat {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static boolean sunAngleLogged;
+
     private CelestialCompat() {
     }
 
@@ -40,6 +47,22 @@ public final class CelestialCompat {
     }
 
     /**
+     * Synthetic day-cycle angle for patched shader packs, in the same 0..1
+     * convention as Complementary's {@code timeAngle}: 0.25 at solar noon,
+     * 0.75 at solar midnight, advancing uniformly with the real sun's hour
+     * angle. Drives the pack's day/night flips, noon/night factors and moon
+     * timing so lighting follows the seasonal sun.
+     */
+    public static float timeAngle() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return 0.0f;
+        }
+        double t = 0.25 + SeasonalSky.hourAngleDeg(level.getDayTime()) / 360.0;
+        return (float) (t - Math.floor(t));
+    }
+
+    /**
      * Unit sun direction in view space (same space as the pack's
      * {@code GetSunVector()} output), or the zero vector when inactive.
      */
@@ -51,10 +74,185 @@ public final class CelestialCompat {
         }
         Matrix4f m = new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferModelView());
         m.rotate(Axis.YP.rotationDegrees(-90.0f))
-                .rotate(Axis.ZP.rotationDegrees(sunPathRotation()))
                 .rotate(celestial);
         Vector4f v = m.transform(new Vector4f(0.0f, 1.0f, 0.0f, 0.0f));
         return new Vector3f(v.x, v.y, v.z).normalize();
+    }
+
+    // ------------------------------------------------------------------
+    // Synthetic sunAngle for unpatched Complementary-family packs.
+    //
+    // Complementary derives the sun purely from the Iris `sunAngle` uniform:
+    //   sunAngle -> timeAngle -> overworldAngle -> GetSunVector()
+    // (lib/common.glsl, lib/util/commonFunctions.glsl). Feeding a synthetic
+    // `sunAngle` that inverts that chain makes the stock pack render the real
+    // seasonal sun — including the correct day/night flips — with no pack
+    // patch. Only applied while a Complementary-family pack is active.
+    // ------------------------------------------------------------------
+
+    private static boolean sunAngleComputed;
+    private static long sunAngleDayTime = Long.MIN_VALUE;
+    private static float sunAngleCache = Float.NaN;
+    private static boolean sunAngleDiagLogged;
+    private static boolean computeFailLogged;
+
+    /**
+     * Synthetic {@code sunAngle} uniform value (turns, mod 1), or NaN when the
+     * seasonal model is inactive or the active pack is not Complementary-based.
+     */
+    public static float sunAngle() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return Float.NaN;
+        }
+        if (!sunAngleDiagLogged) {
+            sunAngleDiagLogged = true;
+            try {
+                var pack = Iris.getCurrentPack();
+                boolean hasOpt = pack.map(p -> p.getShaderPackOptions().getOptionValues()
+                        .getStringValue("SUN_ANGLE").isPresent()).orElse(false);
+                LOGGER.info("[SolsticeCycle] sunAngle diag: packPresent={} packName={} hasSunAngleOpt={} complementary={} celestialActive={}",
+                        pack.isPresent(), Iris.getCurrentPackName(), hasOpt,
+                        isComplementaryPack(), SeasonalSky.celestialRotation(level) != null);
+            } catch (Throwable t) {
+                LOGGER.info("[SolsticeCycle] sunAngle diag failed", t);
+            }
+        }
+        if (!isComplementaryPack()) {
+            return Float.NaN;
+        }
+        long dayTime = level.getDayTime();
+        if (sunAngleComputed && dayTime == sunAngleDayTime) {
+            return sunAngleCache;
+        }
+        sunAngleComputed = true;
+        sunAngleDayTime = dayTime;
+        try {
+            sunAngleCache = computeSunAngle(level);
+        } catch (Throwable t) {
+            sunAngleCache = Float.NaN;
+            if (!computeFailLogged) {
+                computeFailLogged = true;
+                LOGGER.warn("[SolsticeCycle] computeSunAngle failed", t);
+            }
+        }
+        if (!sunAngleLogged && !Float.isNaN(sunAngleCache)) {
+            sunAngleLogged = true;
+            LOGGER.info("[SolsticeCycle] synthetic sunAngle active: s={} packSpr={}",
+                    sunAngleCache, packSunPathRotation());
+        }
+        return sunAngleCache;
+    }
+
+    private static boolean isComplementaryPack() {
+        try {
+            var pack = Iris.getCurrentPack();
+            if (pack.isEmpty()) {
+                return false;
+            }
+            var values = pack.get().getShaderPackOptions().getOptionValues();
+            // SUN_ANGLE is a Complementary-specific option — presence is a
+            // more reliable check than the pack name.
+            if (values.getStringValue("SUN_ANGLE").isPresent()) {
+                return true;
+            }
+            String name = Iris.getCurrentPackName();
+            return name != null && name.toLowerCase(Locale.ROOT).contains("complementary");
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * The pack's compile-time {@code sunPathRotation} const, i.e. the user
+     * {@code SUN_ANGLE} shader option resolved exactly like
+     * {@code lib/common.glsl} does (including the SHADER_STYLE fallback for
+     * {@code -1}). Returns 0 when unreadable.
+     */
+    private static float packSunPathRotation() {
+        try {
+            var pack = Iris.getCurrentPack();
+            if (pack.isEmpty()) {
+                return 0.0f;
+            }
+            var values = pack.get().getShaderPackOptions().getOptionValues();
+            String sunAngle = values.getStringValueOrDefault("SUN_ANGLE");
+            if ("-1".equals(sunAngle)) {
+                return "4".equals(values.getStringValueOrDefault("SHADER_STYLE")) ? -40.0f : 0.0f;
+            }
+            return Float.parseFloat(sunAngle);
+        } catch (Throwable ignored) {
+            return 0.0f;
+        }
+    }
+
+    private static float computeSunAngle(ClientLevel level) {
+        Quaternionf celestial = SeasonalSky.celestialRotation(level);
+        if (celestial == null) {
+            return Float.NaN;
+        }
+        // Real sun direction in world space — the same space the pack's
+        // GetSunVector() circle lives in (before gbufferModelView). No ZP
+        // tilt: the sky sun is exactly YP(-90) * celestialRotation * +Y.
+        float spr = packSunPathRotation();
+        Matrix4f m = new Matrix4f()
+                .rotate(Axis.YP.rotationDegrees(-90.0f))
+                .rotate(celestial);
+        Vector4f sv = m.transform(new Vector4f(0.0f, 1.0f, 0.0f, 0.0f));
+        Vector3f sun = new Vector3f(sv.x, sv.y, sv.z).normalize();
+
+        double sprR = Math.toRadians(spr);
+        double cosS = Math.cos(sprR), sinS = Math.sin(sprR);
+
+        // sunAngle -> timeAngle -> overworldAngle is monotonic and covers the
+        // pack's sun circle exactly once, so a coarse scan plus a golden-section
+        // refinement finds the unique best match.
+        int n = 720;
+        double bestS = 0.0, bestD = -2.0;
+        for (int i = 0; i < n; i++) {
+            double s = i / (double) n;
+            double d = circleDot(s, sun, cosS, sinS);
+            if (d > bestD) {
+                bestD = d;
+                bestS = s;
+            }
+        }
+        double lo = bestS - 1.0 / n, hi = bestS + 1.0 / n;
+        double gr = (Math.sqrt(5.0) - 1.0) / 2.0;
+        double c = hi - gr * (hi - lo), d = lo + gr * (hi - lo);
+        double fc = circleDot(c, sun, cosS, sinS), fd = circleDot(d, sun, cosS, sinS);
+        for (int i = 0; i < 40; i++) {
+            if (fc < fd) {
+                lo = c; c = d; fc = fd;
+                d = lo + gr * (hi - lo); fd = circleDot(d, sun, cosS, sinS);
+            } else {
+                hi = d; d = c; fd = fc;
+                c = hi - gr * (hi - lo); fc = circleDot(c, sun, cosS, sinS);
+            }
+        }
+        return (float) ((lo + hi) * 0.5 % 1.0 + 1.0) % 1.0f;
+    }
+
+    /** Dot product of the pack's sun-circle point at candidate sunAngle s with the real sun. */
+    private static double circleDot(double s, Vector3f sun, double cosS, double sinS) {
+        double ta = timeAngleOf(s);
+        double raw = ta - 0.25 - Math.floor(ta - 0.25); // fract(timeAngle - 0.25)
+        double oa = (raw + (Math.cos(raw * Math.PI) * -0.5 + 0.5 - raw) / 3.0) * (Math.PI * 2.0);
+        double cx = -Math.sin(oa);
+        double cy = Math.cos(oa) * cosS;
+        double cz = -Math.cos(oa) * sinS;
+        return cx * sun.x + cy * sun.y + cz * sun.z;
+    }
+
+    /** Port of the pack's sunAngle -> timeAngle remap (lib/common.glsl). */
+    private static double timeAngleOf(double sunAngle) {
+        double tAmin = sunAngle - 0.033333333 - Math.floor(sunAngle - 0.033333333);
+        double tAlin = tAmin < 0.433333333 ? tAmin * 1.15384615385 : tAmin * 0.882352941176 + 0.117647058824;
+        double hA = tAlin > 0.5 ? 1.0 : 0.0;
+        double tAfrc = tAlin * 2.0 - Math.floor(tAlin * 2.0);
+        double tAfrs = tAfrc * tAfrc * (3.0 - 2.0 * tAfrc);
+        double tAmix = hA < 0.5 ? 0.3 : -0.1;
+        return (tAfrc * (1.0 - tAmix) + tAfrs * tAmix + hA) * 0.5;
     }
 
     /**

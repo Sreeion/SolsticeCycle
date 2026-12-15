@@ -11,6 +11,7 @@
     "FogRendererMixin",
     "IrisCelestialUniformsMixin",
     "IrisExclusiveUniformsMixin",
+    "IrisIncludeGraphMixin",
     "IrisShadowModelViewMixin",
     "LevelRendererMixin"
   ],

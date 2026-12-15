@@ -75,7 +75,7 @@ public final class SeasonalSky {
         return new Params(yearProgress, declination, tilt);
     }
 
-    static double hourAngleDeg(long dayTime) {
+    public static double hourAngleDeg(long dayTime) {
         return Math.floorMod(dayTime - NOON_TICKS, (long) TICKS_PER_DAY) / TICKS_PER_DAY * 360.0;
     }
 

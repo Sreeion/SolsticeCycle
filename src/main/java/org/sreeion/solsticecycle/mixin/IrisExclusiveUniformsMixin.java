@@ -22,5 +22,7 @@ public abstract class IrisExclusiveUniformsMixin {
         holder.uniform3f(UniformUpdateFrequency.PER_FRAME, "solsticecycleSunVector", CelestialCompat::sunVector);
         holder.uniform1f(UniformUpdateFrequency.PER_FRAME, "solsticecycleActive",
                 (net.irisshaders.iris.gl.uniform.FloatSupplier) CelestialCompat::activeFlag);
+        holder.uniform1f(UniformUpdateFrequency.PER_FRAME, "solsticecycleTimeAngle",
+                (net.irisshaders.iris.gl.uniform.FloatSupplier) CelestialCompat::timeAngle);
     }
 }
