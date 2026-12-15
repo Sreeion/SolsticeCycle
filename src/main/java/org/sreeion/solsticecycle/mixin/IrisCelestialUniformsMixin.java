@@ -1,6 +1,7 @@
 package org.sreeion.solsticecycle.mixin;
 
 import com.mojang.math.Axis;
+import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -11,7 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.sreeion.solsticecycle.client.ShaderCompat;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
 /**
@@ -84,7 +84,7 @@ public abstract class IrisCelestialUniformsMixin {
                 ? new Matrix4f()
                 : new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferModelView());
         m.rotate(Axis.YP.rotationDegrees(-90.0f))
-                .rotate(Axis.ZP.rotationDegrees(ShaderCompat.sunPathRotation()))
+                .rotate(Axis.ZP.rotationDegrees(IrisApi.getInstance().getSunPathRotation()))
                 .rotate(celestial);
         return m.transform(new Vector4f(0.0f, y, 0.0f, 0.0f));
     }

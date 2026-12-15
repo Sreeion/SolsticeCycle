@@ -9,12 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
-/**
- * FogRenderer#setupColor tints the fog toward the sunrise/sunset colors when
- * looking toward the sun's azimuth. With the seasonal sky that tint is wrong,
- * so getSunriseColor is suppressed for the fog path only — the sky fan in
- * renderSky still draws (aligned to the sun via LevelRendererMixin).
- */
 @Mixin(FogRenderer.class)
 public abstract class FogRendererMixin {
     @Redirect(

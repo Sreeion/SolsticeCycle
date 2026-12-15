@@ -40,9 +40,6 @@ public class SolsticeCycleConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        // Editing is only allowed inside a singleplayer/LAN-host world: the
-        // SERVER spec exists only there. In the main menu and on dedicated
-        // servers the screen is read-only.
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.getSingleplayerServer() == null) {
             int cx = this.width / 2;

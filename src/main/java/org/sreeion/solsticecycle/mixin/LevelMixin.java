@@ -7,11 +7,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
-/**
- * Returns the real solar hour angle from {@code Level#getSunAngle} so consumers
- * that check its sign (the sunrise/sunset color band in {@code renderSky})
- * keep working with the elevation-based time-of-day curve.
- */
 @Mixin(Level.class)
 public abstract class LevelMixin {
     @Inject(method = "getSunAngle", at = @At("HEAD"), cancellable = true)

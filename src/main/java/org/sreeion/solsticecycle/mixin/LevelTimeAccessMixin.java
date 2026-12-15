@@ -8,12 +8,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
-/**
- * Replaces the vanilla day-time curve with the seasonal one. Every consumer of
- * {@code getTimeOfDay} (sun angle, sky brightness/color, star brightness,
- * {@code skyDarken}, {@code isDay}/{@code isNight}, mob spawn light checks,
- * sleeping rules) then follows the season automatically.
- */
 @Mixin(LevelTimeAccess.class)
 public interface LevelTimeAccessMixin {
     @Inject(method = "getTimeOfDay", at = @At("HEAD"), cancellable = true)

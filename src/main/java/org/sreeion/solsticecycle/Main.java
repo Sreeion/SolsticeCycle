@@ -19,18 +19,12 @@ import org.sreeion.solsticecycle.command.ConfigCommand;
 import org.sreeion.solsticecycle.network.ConfigSyncPayload;
 import org.slf4j.Logger;
 
-// The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(Main.MODID)
 public class Main {
-    // Define mod id in a common place for everything to reference
     public static final String MODID = "solsticecycle";
-    // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    // The constructor for the mod class is the first code that is run when your mod is loaded.
-    // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
     public Main(IEventBus modEventBus, ModContainer modContainer) {
-        // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
 
         modEventBus.addListener(this::registerPayloads);
@@ -39,7 +33,6 @@ public class Main {
                 (net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
                         ConfigCommand.register(event.getDispatcher()));
 
-        // Cloth Config settings screen (client only; shows as "Config" on the mod list)
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ModLoadingContext.get().registerExtensionPoint(IConfigScreenFactory.class,
                     () -> (container, parent) -> SolsticeCycleConfigScreen.create(parent));

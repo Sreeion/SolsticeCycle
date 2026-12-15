@@ -9,18 +9,12 @@ import org.sreeion.solsticecycle.astronomy.SolarGeometry;
 import sereneseasons.api.season.ISeasonState;
 import sereneseasons.api.season.SeasonHelper;
 
-/**
- * Bridge between Serene Seasons and the solar geometry: computes the seasonal
- * sky parameters for a level and remaps the vanilla day-time curve so that the
- * day/night cycle follows the real year (long days in summer, long nights in winter).
- */
 public final class SeasonalSky {
     private static final double TICKS_PER_DAY = 24000.0;
     // dayTime at which the sun crosses the meridian (solar noon).
     private static final long NOON_TICKS = 6000L;
     private static final int SUB_SEASONS_PER_YEAR = 12;
 
-    /** Seasonal sky parameters derived from the current Serene Seasons state. */
     public record Params(double yearProgress, double declinationDeg, double sunTiltDeg) {
     }
 
@@ -32,22 +26,12 @@ public final class SeasonalSky {
     private SeasonalSky() {
     }
 
-    /**
-     * Drops the cached {@link Params}. Must be called whenever the effective
-     * config values change — the cache key is only level+dayTime, so without
-     * this a frozen dayTime (e.g. {@code doDaylightCycle=false}) would keep
-     * serving stale declination/tilt after a config edit.
-     */
     public static void invalidateParams() {
         paramsLevel = null;
         paramsDayTime = Long.MIN_VALUE;
         paramsCache = null;
     }
 
-    /**
-     * Returns the seasonal sky parameters for the level, or null when Serene
-     * Seasons data is unavailable or both features are disabled.
-     */
     public static Params params(Level level) {
         long dayTime = level.getDayTime();
         if (level == paramsLevel && dayTime == paramsDayTime) {
@@ -89,27 +73,10 @@ public final class SeasonalSky {
         return new Params(yearProgress, declination, tilt);
     }
 
-    /**
-     * Solar hour angle in degrees: 0 at solar noon, negative in the morning,
-     * positive in the afternoon. Advances uniformly with dayTime, exactly like
-     * the real sun.
-     */
     static double hourAngleDeg(long dayTime) {
         return Math.floorMod(dayTime - NOON_TICKS, (long) TICKS_PER_DAY) / TICKS_PER_DAY * 360.0;
     }
 
-    /**
-     * Replaces the vanilla day-time curve with one derived from the real sun
-     * elevation. Every consumer of {@code getTimeOfDay} evaluates
-     * {@code cos(2*pi*f)} as a brightness proxy; choosing
-     * {@code f = 0.25 - elevation/(2*pi)} makes that proxy equal to
-     * {@code sin(elevation)} — so sky brightness/color, star brightness,
-     * {@code skyDarken}, {@code isDay}/{@code isNight}, mob spawn light checks
-     * and the sleep mechanic all follow the actual sun position, including the
-     * seasonal day length (which emerges from the geometry, no time warp needed).
-     *
-     * @return the remapped time-of-day, or NaN when the feature is disabled
-     */
     public static float remapTimeOfDay(Level level) {
         if (!Config.seasonalDaylight || level.dimensionType().hasFixedTime()) {
             return Float.NaN;
@@ -123,15 +90,6 @@ public final class SeasonalSky {
         return (float) (0.25 - Math.toRadians(elevation) / (Math.PI * 2.0));
     }
 
-    /**
-     * Celestial rotation for {@code renderSky}: spins the sky dome around the
-     * celestial pole (like the real diurnal motion) instead of the vanilla
-     * great-circle orbit. Combined with {@link #remapTimeOfDay}, sunrise and
-     * sunset land exactly where the sun crosses the horizon for the current
-     * latitude and declination, and the sun moves at a uniform angular rate.
-     *
-     * @return the rotation quaternion, or null to fall back to vanilla behavior
-     */
     public static Quaternionf celestialRotation(Level level) {
         if (!Config.seasonalDaylight || !Config.seasonalSunAngle
                 || level.dimensionType().hasFixedTime()) {
@@ -152,15 +110,6 @@ public final class SeasonalSky {
         return rotation;
     }
 
-    /**
-     * Alignment rotation for the sunrise/sunset color fan in {@code renderSky}.
-     * The vanilla fan is a view-space gradient centered on a fixed direction, so
-     * with the seasonal sun path it no longer sits on the sun. This returns a
-     * rotation that swings the fan's center onto the sun's actual horizon
-     * direction (azimuth only, elevation flattened so it stays a horizon arc).
-     *
-     * @return the alignment quaternion, or null when the feature is disabled
-     */
     public static Quaternionf sunsetFanAlignment(Level level) {
         Quaternionf celestial = celestialRotation(level);
         if (celestial == null) {
@@ -199,14 +148,6 @@ public final class SeasonalSky {
         return new Quaternionf().rotationAxis(angle, axis.x(), axis.y(), axis.z());
     }
 
-    /**
-     * Celestial (sun) angle in radians for {@code Level#getSunAngle}: the solar
-     * hour angle, negative through the night/morning half and positive through
-     * the afternoon/evening half — the same sign convention vanilla consumers
-     * (e.g. the sunrise/sunset band flip in {@code renderSky}) rely on.
-     *
-     * @return the angle, or null when the feature is disabled
-     */
     public static Float sunAngleRadians(Level level) {
         if (!Config.seasonalDaylight || level.dimensionType().hasFixedTime()) {
             return null;
@@ -217,11 +158,6 @@ public final class SeasonalSky {
         return (float) Math.toRadians(hourAngleDeg(level.getDayTime()));
     }
 
-    /**
-     * True while the real sun is above the horizon, derived from the same
-     * solar elevation that drives {@link #remapTimeOfDay}. Returns false when
-     * the seasonal system is inactive.
-     */
     public static boolean isSunUp(Level level) {
         Params params = params(level);
         if (params == null || !Config.seasonalDaylight || level.dimensionType().hasFixedTime()) {
@@ -231,11 +167,6 @@ public final class SeasonalSky {
                 Config.latitude, params.declinationDeg(), hourAngleDeg(level.getDayTime())) > 0.0;
     }
 
-    /**
-     * Seasonal tilt of the sun/moon path in degrees for client rendering,
-     * or null when disabled or unavailable. Used as a fallback when only
-     * {@code seasonalSunAngle} is enabled without {@code seasonalDaylight}.
-     */
     public static Double sunTiltDeg(Level level) {
         if (!Config.seasonalSunAngle) {
             return null;

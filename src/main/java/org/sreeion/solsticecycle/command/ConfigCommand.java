@@ -11,11 +11,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.sreeion.solsticecycle.Config;
 import org.sreeion.solsticecycle.Main;
 
-/**
- * {@code /solsticecycle reload} re-reads the world serverconfig file from disk,
- * applies the values and pushes them to every online player immediately.
- * {@code /solsticecycle sync} just re-sends the current values.
- */
 public final class ConfigCommand {
     private ConfigCommand() {
     }

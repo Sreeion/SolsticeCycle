@@ -10,11 +10,6 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.sreeion.solsticecycle.Config;
 import org.sreeion.solsticecycle.Main;
 
-/**
- * Server → client sync of the SERVER-type mod config. The client has no loaded
- * copy of the server config, so the effective values are applied directly to
- * {@link Config}'s runtime fields on receipt.
- */
 public record ConfigSyncPayload(boolean seasonalDaylight, boolean seasonalSunAngle,
                                 String latitudePreset, double customLatitude)
         implements CustomPacketPayload {
