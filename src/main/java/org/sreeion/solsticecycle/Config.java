@@ -16,11 +16,7 @@ public class Config {
     public enum LatitudePreset {
         CUSTOM("custom", "Custom", null),
         DEFAULT("default", "Default", 45.00),
-        MOSCOW("moscow", "Moscow", 55.75),
-        SAINT_PETERSBURG("saint_petersburg", "Saint Petersburg", 59.93),
-        LONDON("london", "London", 51.5),
-        REYKJAVIK("reykjavik", "Reykjavik", 64.15),
-        TROMSO("tromso", "Tromso (polar day/night demo)", 69.65),
+        POLARNIGHT("polarnight", "Polar Night", 70.00),
         EQUATOR("equator", "Equator", 0.0);
 
         private final String id;
@@ -62,12 +58,12 @@ public class Config {
             .define("seasonalDaylight", true);
 
     private static final ModConfigSpec.ConfigValue<String> LATITUDE_PRESET = BUILDER
-            .comment("Latitude preset: custom, moscow, saint_petersburg, london, reykjavik, tromso, equator.")
+            .comment("Latitude preset: custom, equator.")
             .define("latitudePreset", "default", Config::isValidPreset);
 
     private static final ModConfigSpec.DoubleValue LATITUDE = BUILDER
-            .comment("Custom world latitude in degrees (-90..90), used when latitudePreset is \"custom\".")
-            .defineInRange("latitude", 45.0, -90.0, 90.0);
+            .comment("Custom world latitude in degrees (0..90), used when latitudePreset is \"custom\".")
+            .defineInRange("latitude", 45.0, 0.0, 90.0);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 
@@ -229,7 +225,7 @@ public class Config {
     }
 
     public static void setCustomLatitude(double value) {
-        value = Math.max(-90.0, Math.min(90.0, value));
+        value = Math.max(0.0, Math.min(90.0, value));
         if (useSyncedValues()) {
             syncedCustomLatitude = value;
             pendingUnsaved = true;
@@ -272,7 +268,7 @@ public class Config {
                 LATITUDE_PRESET.set(id);
             }
             if (latitude instanceof Number n) {
-                LATITUDE.set(Math.max(-90.0, Math.min(90.0, n.doubleValue())));
+                LATITUDE.set(Math.max(0.0, Math.min(90.0, n.doubleValue())));
             }
             reload();
             return true;

@@ -51,9 +51,12 @@ public final class SolarGeometry {
     /**
      * Tilt of the sun's daily arc in degrees, used to render the seasonal sun path.
      * Equals latitude minus declination; at the solstices this is largest.
+     * Values beyond ±90° are meaningful: they describe polar day/night, where the
+     * noon sun sits below (or circles above) the horizon. The reachable range is
+     * ±(90 + 23.44) = ±113.44°, so clamp to ±180° rather than ±90°.
      */
     public static double sunTiltDeg(double latitudeDeg, double declinationDeg) {
-        return clamp(latitudeDeg - declinationDeg, -89.0, 89.0);
+        return clamp(latitudeDeg - declinationDeg, -180.0, 180.0);
     }
 
     /**

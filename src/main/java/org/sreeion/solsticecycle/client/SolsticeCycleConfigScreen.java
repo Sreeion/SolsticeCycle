@@ -159,19 +159,19 @@ public class SolsticeCycleConfigScreen extends Screen {
         }
 
         private static double toSlider(double latitude) {
-            return (latitude + 90.0) / 180.0;
+            return latitude / 90.0;
         }
 
         @Override
         protected void updateMessage() {
-            double latitude = this.value * 180.0 - 90.0;
+            double latitude = this.value * 90.0;
             setMessage(Component.translatable("solsticecycle.config.customLatitude",
                     String.format("%.1f", latitude)));
         }
 
         @Override
         protected void applyValue() {
-            Config.setCustomLatitude(this.value * 180.0 - 90.0);
+            Config.setCustomLatitude(this.value * 90.0);
         }
     }
 }
