@@ -1,14 +1,12 @@
 package org.sreeion.solsticecycle;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
-// Config for the seasonal day/night cycle.
-@EventBusSubscriber(modid = Main.MODID, bus = EventBusSubscriber.Bus.MOD)
+// Config for the seasonal day/night cycle. Config events are wired up
+// manually in Main — @EventBusSubscriber's bus attribute is deprecated.
 public class Config {
     /**
      * Latitude presets. {@link #CUSTOM} falls back to the numeric "latitude" option.
@@ -103,7 +101,6 @@ public class Config {
         return false;
     }
 
-    @SubscribeEvent
     static void onLoad(final ModConfigEvent event) {
         if (!event.getConfig().getModId().equals(Main.MODID)) {
             return;
