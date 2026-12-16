@@ -1,7 +1,6 @@
 package org.sreeion.solsticecycle.mixin;
 
 import com.mojang.math.Axis;
-import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -83,9 +82,9 @@ public abstract class IrisCelestialUniformsMixin {
 
     /**
      * Same transform chain Iris uses — gbuffer model view (unless world space),
-     * YP(-90), the pack's sunPathRotation, then the celestial rotation — but
-     * with {@link SeasonalSky#celestialRotation} in place of the vanilla
-     * time-of-day XP rotation.
+     * YP(-90), then the celestial rotation — but with
+     * {@link SeasonalSky#celestialRotation} in place of the vanilla
+     * time-of-day XP rotation and without the pack's sunPathRotation tilt.
      */
     private static Vector4f realPosition(float y, boolean worldSpace) {
         ClientLevel level = Minecraft.getInstance().level;
@@ -99,8 +98,10 @@ public abstract class IrisCelestialUniformsMixin {
         Matrix4f m = worldSpace
                 ? new Matrix4f()
                 : new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferModelView());
+        // No ZP(sunPathRotation): the seasonal model owns the sun's tilt
+        // (latitude + declination); a pack's cosmetic path-rotation slider
+        // (e.g. Photon's) must not bend it.
         m.rotate(Axis.YP.rotationDegrees(-90.0f))
-                .rotate(Axis.ZP.rotationDegrees(IrisApi.getInstance().getSunPathRotation()))
                 .rotate(celestial);
         return m.transform(new Vector4f(0.0f, y, 0.0f, 0.0f));
     }

@@ -49,7 +49,9 @@ public abstract class IrisShadowModelViewMixin {
 
         Vector3d cam = CameraUniforms.getUnshiftedCameraPosition();
         PoseStack pose = new PoseStack();
-        ShadowMatrices.createBaselineModelViewMatrix(pose, sunAngle, sunPathRotation, near, far);
+        // sunPathRotation is zeroed: the seasonal model owns the sun's tilt,
+        // so the baseline must not apply the pack's cosmetic path rotation.
+        ShadowMatrices.createBaselineModelViewMatrix(pose, sunAngle, 0.0f, near, far);
         pose.mulPose(fix);
         ShadowMatrices.snapModelViewToGrid(pose, intervalSize, cam.x, cam.y, cam.z);
         cir.setReturnValue(pose);

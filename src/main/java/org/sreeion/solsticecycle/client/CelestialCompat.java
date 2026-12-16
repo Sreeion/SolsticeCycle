@@ -2,7 +2,6 @@ package org.sreeion.solsticecycle.client;
 
 import com.mojang.math.Axis;
 import net.irisshaders.iris.Iris;
-import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,6 +13,7 @@ import java.util.Locale;
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 import org.sreeion.solsticecycle.Config;
+import org.sreeion.solsticecycle.astronomy.SolarGeometry;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
 /**
@@ -30,14 +30,6 @@ public final class CelestialCompat {
     private static boolean sunAngleLogged;
 
     private CelestialCompat() {
-    }
-
-    private static float sunPathRotation() {
-        try {
-            return IrisApi.getInstance().getSunPathRotation();
-        } catch (Throwable ignored) {
-            return 0.0f;
-        }
     }
 
     /** 1.0 while the seasonal celestial model is active, else 0.0. */
@@ -118,6 +110,18 @@ public final class CelestialCompat {
                 LOGGER.info("[SolsticeCycle] sunAngle diag failed", t);
             }
         }
+        if (isPhotonPack()) {
+            // Photon only uses sunAngle for day/night flips (light_dir pick,
+            // star rotation), so a continuous value that crosses 0.5 exactly
+            // at the real horizon works: elevation +90 -> 0.0, horizon -> 0.5.
+            SeasonalSky.Params params = SeasonalSky.params(level);
+            if (params == null) {
+                return Float.NaN;
+            }
+            double elevation = SolarGeometry.elevationDeg(
+                    Config.latitude, params.declinationDeg(), SeasonalSky.hourAngleDeg(level.getDayTime()));
+            return (float) (0.5 - elevation / 180.0);
+        }
         if (!isComplementaryPack()) {
             return Float.NaN;
         }
@@ -156,6 +160,29 @@ public final class CelestialCompat {
             if (values.getStringValue("SUN_ANGLE").isPresent()) {
                 return true;
             }
+            return isComplementaryName();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Photon is not Complementary-based, but consumes the vanilla Iris
+     * {@code sunPosition}/{@code moonPosition}/{@code sunAngle} uniforms
+     * directly — no GLSL patch needed. Only the day/night {@code sunAngle}
+     * flip needs a seasonal value (see {@link #sunAngle()}).
+     */
+    private static boolean isPhotonPack() {
+        try {
+            String name = Iris.getCurrentPackName();
+            return name != null && name.toLowerCase(Locale.ROOT).contains("photon");
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isComplementaryName() {
+        try {
             String name = Iris.getCurrentPackName();
             return name != null && name.toLowerCase(Locale.ROOT).contains("complementary");
         } catch (Throwable ignored) {
@@ -266,10 +293,9 @@ public final class CelestialCompat {
         if (celestial == null) {
             return null;
         }
-        float spr = sunPathRotation();
+        // No ZP(sunPathRotation): the seasonal model owns the sun's tilt.
         Matrix4f c0 = new Matrix4f()
-                .rotate(Axis.YP.rotationDegrees(-90.0f))
-                .rotate(Axis.ZP.rotationDegrees(spr));
+                .rotate(Axis.YP.rotationDegrees(-90.0f));
 
         // Real frame: sun = C0 * celestial * +Y, pole = C0 * n
         // (n is the diurnal rotation axis used by SeasonalSky.celestialRotation).
