@@ -28,8 +28,6 @@ public class Main {
         modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
 
         modEventBus.addListener(this::registerPayloads);
-        // Config events are registered manually: @EventBusSubscriber's bus
-        // attribute is deprecated since 1.21.1.
         modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Loading.class, Config::onLoad);
         modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Reloading.class, Config::onLoad);
         modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Unloading.class, Config::onLoad);

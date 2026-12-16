@@ -5,8 +5,6 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
-// Config for the seasonal day/night cycle. Config events are wired up
-// manually in Main — @EventBusSubscriber's bus attribute is deprecated.
 public class Config {
     /**
      * Latitude presets. {@link #CUSTOM} falls back to the numeric "latitude" option.
