@@ -6,7 +6,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
@@ -25,12 +24,9 @@ public class Main {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public Main(IEventBus modEventBus, ModContainer modContainer) {
-        modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
+        Config.init();
 
         modEventBus.addListener(this::registerPayloads);
-        modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Loading.class, Config::onLoad);
-        modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Reloading.class, Config::onLoad);
-        modEventBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Unloading.class, Config::onLoad);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
@@ -39,6 +35,9 @@ public class Main {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ModLoadingContext.get().registerExtensionPoint(IConfigScreenFactory.class,
                     () -> (container, parent) -> SolsticeCycleConfigScreen.create(parent));
+            NeoForge.EVENT_BUS.addListener(
+                    (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
+                            Config.onClientLogout());
         }
 
         LOGGER.info("Solstice Cycle loaded");

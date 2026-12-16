@@ -21,6 +21,10 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-Xlint:deprecation']
+}
+
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
@@ -124,11 +128,13 @@ tasks.register('stripSodiumShell', Jar) {
 dependencies {
     implementation "net.caffeinemc:sodium-neoforge-mod:0.8.15+mc1.21.1"
     implementation "maven.modrinth:serene-seasons:10.1.0.9-neoforge"
+    implementation "maven.modrinth:yacl:3.8.2+1.21.1-neoforge"
     implementation "maven.modrinth:glitchcore:2.1.0.2-neoforge"
     runtimeOnly "maven.modrinth:iris:1.8.14-beta.1+1.21.1-neoforge"
     compileOnly "maven.modrinth:iris:1.8.14-beta.1+1.21.1-neoforge"
     runtimeOnly "maven.modrinth:sodium-extra:mc1.21.1-0.9.7+neoforge"
-    runtimeOnly "maven.modrinth:euphoria-patches:1.11.7-r5.10.1-neoforge"
+    // Euphoria Patcher is client-only (references ClientLevel) — keep it off the server run.
+    clientAdditionalRuntimeClasspath "maven.modrinth:euphoria-patches:1.11.7-r5.10.1-neoforge"
     runtimeOnly "maven.modrinth:xaeros-minimap:neoforge-1.21.1-26.6.0"
     sodiumShell "net.caffeinemc:sodium-neoforge:0.8.15+mc1.21.1"
     runtimeOnly files(stripSodiumShell)

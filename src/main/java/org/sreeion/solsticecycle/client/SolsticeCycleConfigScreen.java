@@ -1,177 +1,90 @@
 package org.sreeion.solsticecycle.client;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractSliderButton;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.StringWidget;
+import dev.isxander.yacl3.api.ConfigCategory;
+import dev.isxander.yacl3.api.Option;
+import dev.isxander.yacl3.api.OptionDescription;
+import dev.isxander.yacl3.api.YetAnotherConfigLib;
+import dev.isxander.yacl3.api.controller.BooleanControllerBuilder;
+import dev.isxander.yacl3.api.controller.CyclingListControllerBuilder;
+import dev.isxander.yacl3.api.controller.DoubleSliderControllerBuilder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.sreeion.solsticecycle.Config;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * Settings screen for Solstice Cycle: quick-pick latitude preset buttons plus a
- * slider for the custom latitude. Registered through NeoForge's
- * {@code IConfigScreenFactory} extension point (shows up as "Config" on the mod list).
- * Changes apply immediately via {@link Config} setters.
+ * YACL-generated settings screen. Registered through NeoForge's
+ * {@code IConfigScreenFactory}; options bind straight into {@link Config}
+ * setters so the server-sync routing stays intact.
  */
-public class SolsticeCycleConfigScreen extends Screen {
-    private static final int PANEL_WIDTH = 280;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int SPACING = 4;
-
-    private final Screen parent;
-    private Button daylightButton;
-    private final List<PresetButton> presetButtons = new ArrayList<>();
-    private LatitudeSlider latitudeSlider;
-    private Button doneButton;
-
-    public SolsticeCycleConfigScreen(Screen parent) {
-        super(Component.translatable("solsticecycle.config.title"));
-        this.parent = parent;
+public final class SolsticeCycleConfigScreen {
+    private SolsticeCycleConfigScreen() {
     }
 
     public static Screen create(Screen parent) {
-        return new SolsticeCycleConfigScreen(parent);
+        // YACL allows generateScreen() only once per instance — rebuild each time.
+        return build().generateScreen(parent);
     }
 
-    @Override
-    protected void init() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.getSingleplayerServer() == null) {
-            int cx = this.width / 2;
-            boolean inWorld = mc.level != null;
-            addRenderableWidget(new StringWidget(cx - 140, 50, 280, 20,
-                    Component.translatable(inWorld
-                            ? "solsticecycle.config.serverControlled"
-                            : "solsticecycle.config.joinWorld"), this.font).alignCenter());
-            addRenderableWidget(new StringWidget(cx - 140, 76, 280, 40,
-                    Component.translatable(inWorld
-                            ? "solsticecycle.config.serverControlledHint"
-                            : "solsticecycle.config.joinWorldHint"), this.font).alignCenter());
-            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-                    .bounds(cx - 100, this.height / 2 + 30, 200, BUTTON_HEIGHT)
-                    .build());
-            return;
-        }
+    private static YetAnotherConfigLib build() {
+        // On a dedicated server the config is server-managed — show it read-only.
+        boolean editable = !Config.isServerSynced();
 
-        int cx = this.width / 2;
-        int left = cx - PANEL_WIDTH / 2;
-        int y = 40;
+        Option<Boolean> daylight = Option.<Boolean>createBuilder()
+                .name(Component.translatable("solsticecycle.config.seasonalDaylight"))
+                .description(OptionDescription.createBuilder()
+                        .text(Component.translatable("solsticecycle.config.daylightHint"))
+                        .build())
+                .controller(o -> BooleanControllerBuilder.create(o)
+                        .onOffFormatter().coloured(true))
+                .binding(true, () -> Config.seasonalDaylight, Config::setSeasonalDaylight)
+                .available(editable)
+                .build();
 
-        daylightButton = addRenderableWidget(Button.builder(
-                        toggleLabel("solsticecycle.config.seasonalDaylight", Config.seasonalDaylight),
-                        b -> {
-                            Config.setSeasonalDaylight(!Config.seasonalDaylight);
-                            refresh();
-                        })
-                .bounds(left, y, PANEL_WIDTH, BUTTON_HEIGHT)
-                .build());
-        y += BUTTON_HEIGHT + SPACING + 6;
+        Option<Config.LatitudePreset> preset = Option.<Config.LatitudePreset>createBuilder()
+                .name(Component.translatable("solsticecycle.config.latitudePreset"))
+                .description(OptionDescription.createBuilder()
+                        .text(Component.translatable("solsticecycle.config.presetHint"))
+                        .build())
+                .controller(o -> CyclingListControllerBuilder.<Config.LatitudePreset>create(o)
+                        .values(Config.LatitudePreset.values())
+                        .formatValue(SolsticeCycleConfigScreen::presetLabel))
+                .binding(Config.LatitudePreset.DEFAULT,
+                        () -> Config.LatitudePreset.byId(Config.latitudePresetId()),
+                        p -> Config.setLatitudePreset(p.id()))
+                .available(editable)
+                .build();
 
-        presetButtons.clear();
-        Config.LatitudePreset[] presets = Config.LatitudePreset.values();
-        int cols = 2;
-        int colWidth = (PANEL_WIDTH - SPACING * (cols - 1)) / cols;
-        for (int i = 0; i < presets.length; i++) {
-            Config.LatitudePreset preset = presets[i];
-            int col = i % cols;
-            int row = i / cols;
-            PresetButton button = addRenderableWidget(new PresetButton(preset,
-                    left + col * (colWidth + SPACING),
-                    y + row * (BUTTON_HEIGHT + SPACING),
-                    colWidth, BUTTON_HEIGHT));
-            presetButtons.add(button);
-        }
-        int presetRows = (presets.length + cols - 1) / cols;
-        y += presetRows * (BUTTON_HEIGHT + SPACING) + 6;
+        Option<Double> customLatitude = Option.<Double>createBuilder()
+                .name(Component.translatable("solsticecycle.config.customLatitudeOption"))
+                .description(OptionDescription.createBuilder()
+                        .text(Component.translatable("solsticecycle.config.customLatitudeHint"))
+                        .build())
+                .controller(o -> DoubleSliderControllerBuilder.create(o)
+                        .range(0.0, 90.0).step(0.1)
+                        .formatValue(v -> Component.literal(String.format("%.1f\u00B0", v))))
+                .binding(45.0, Config::customLatitude, Config::setCustomLatitude)
+                .available(editable)
+                .build();
 
-        latitudeSlider = addRenderableWidget(new LatitudeSlider(
-                left, y, PANEL_WIDTH, BUTTON_HEIGHT));
-        y += BUTTON_HEIGHT + SPACING + 10;
+        ConfigCategory category = ConfigCategory.createBuilder()
+                .name(Component.translatable("solsticecycle.config.title"))
+                .option(daylight)
+                .option(preset)
+                .option(customLatitude)
+                .build();
 
-        doneButton = addRenderableWidget(Button.builder(
-                        Component.translatable("gui.done"),
-                        b -> onClose())
-                .bounds(cx - 100, y, 200, BUTTON_HEIGHT)
-                .build());
-
-        refresh();
-    }
-
-    private void refresh() {
-        daylightButton.setMessage(toggleLabel("solsticecycle.config.seasonalDaylight", Config.seasonalDaylight));
-        for (PresetButton button : presetButtons) {
-            button.updateLabel();
-        }
-        boolean custom = Config.LatitudePreset.byId(Config.latitudePresetId()) == Config.LatitudePreset.CUSTOM;
-        latitudeSlider.active = custom;
-        latitudeSlider.updateMessage();
-    }
-
-    private static Component toggleLabel(String name, boolean on) {
-        return Component.translatable(name)
-                .append(": ")
-                .append(Component.translatable(on ? "options.on" : "options.off"));
+        return YetAnotherConfigLib.createBuilder()
+                .title(Component.translatable("solsticecycle.config.title"))
+                .category(category)
+                .save(Config::saveStore)
+                .build();
     }
 
     private static Component presetLabel(Config.LatitudePreset preset) {
-        String suffix = preset.degrees() != null ? String.format(" %.2f\u00B0", preset.degrees()) : "";
-        Component label = Component.literal(
-                        (Config.latitudePresetId().equalsIgnoreCase(preset.id()) ? "\u25B8 " : ""))
-                .append(Component.translatable("solsticecycle.preset." + preset.id()))
-                .append(suffix);
-        return label;
-    }
-
-    @Override
-    public void onClose() {
-        this.minecraft.setScreen(this.parent);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    private final class PresetButton extends Button {
-        private final Config.LatitudePreset preset;
-
-        PresetButton(Config.LatitudePreset preset, int x, int y, int width, int height) {
-            super(x, y, width, height, presetLabel(preset),
-                    b -> {
-                        Config.setLatitudePreset(preset.id());
-                        refresh();
-                    }, DEFAULT_NARRATION);
-            this.preset = preset;
-        }
-
-        void updateLabel() {
-            setMessage(presetLabel(preset));
-        }
-    }
-
-    private final class LatitudeSlider extends AbstractSliderButton {
-        LatitudeSlider(int x, int y, int width, int height) {
-            super(x, y, width, height, Component.empty(), toSlider(Config.customLatitude()));
-        }
-
-        private static double toSlider(double latitude) {
-            return latitude / 90.0;
-        }
-
-        @Override
-        protected void updateMessage() {
-            double latitude = this.value * 90.0;
-            setMessage(Component.translatable("solsticecycle.config.customLatitude",
-                    String.format("%.1f", latitude)));
-        }
-
-        @Override
-        protected void applyValue() {
-            Config.setCustomLatitude(this.value * 90.0);
-        }
+        net.minecraft.network.chat.MutableComponent label =
+                Component.translatable("solsticecycle.preset." + preset.id());
+        return preset.degrees() != null
+                ? label.append(Component.literal(String.format(" %.2f\u00B0", preset.degrees())))
+                : label;
     }
 }

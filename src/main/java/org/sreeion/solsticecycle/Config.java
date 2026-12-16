@@ -1,10 +1,17 @@
 package org.sreeion.solsticecycle;
 
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.event.config.ModConfigEvent;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import com.mojang.serialization.Codec;
+import dev.isxander.yacl3.config.v3.ConfigEntry;
+import dev.isxander.yacl3.config.v3.JsonFileCodecConfig;
+import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLPaths;
 import org.sreeion.solsticecycle.season.SeasonalSky;
 
+// Config for the seasonal day/night cycle, persisted through YACL's
+// JsonFileCodecConfig (config/solsticecycle.json) and edited through the
+// YACL-generated screen (client/SolsticeCycleConfigScreen).
 public class Config {
     /**
      * Latitude presets. {@link #CUSTOM} falls back to the numeric "latitude" option.
@@ -47,229 +54,153 @@ public class Config {
         }
     }
 
-    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    private static final java.nio.file.Path CONFIG_PATH =
+            FMLPaths.CONFIGDIR.get().resolve("solsticecycle.json");
 
-    private static final ModConfigSpec.BooleanValue SEASONAL_DAYLIGHT = BUILDER
-            .comment("Whether the length of day and night changes with the seasons (requires Serene Seasons).")
-            .define("seasonalDaylight", true);
+    /** Values persisted in config/solsticecycle.json via YACL's codec config. */
+    public static final class Store extends JsonFileCodecConfig<Store> {
+        public final ConfigEntry<Boolean> seasonalDaylight =
+                register("seasonalDaylight", true, Codec.BOOL);
+        public final ConfigEntry<String> latitudePreset =
+                register("latitudePreset", "default", Codec.STRING);
+        public final ConfigEntry<Double> customLatitude =
+                register("customLatitude", 45.0, Codec.DOUBLE);
 
-    private static final ModConfigSpec.ConfigValue<String> LATITUDE_PRESET = BUILDER
-            .comment("Latitude preset: custom, equator.")
-            .define("latitudePreset", "default", Config::isValidPreset);
+        public Store() {
+            super(CONFIG_PATH);
+        }
+    }
 
-    private static final ModConfigSpec.DoubleValue LATITUDE = BUILDER
-            .comment("Custom world latitude in degrees (0..90), used when latitudePreset is \"custom\".")
-            .defineInRange("latitude", 45.0, 0.0, 90.0);
-
-    static final ModConfigSpec SPEC = BUILDER.build();
+    private static final Store STORE = new Store();
 
     public static boolean seasonalDaylight;
     /** Effective latitude in degrees, resolved from the preset or the custom value. */
     public static double latitude;
 
-    // Last resolved preset/custom values, kept in sync by reload() and
-    // applySyncedValues(). Used for the unload snapshot where the spec may
-    // already be gone and the synced fields are stale.
-    private static String resolvedPresetId = "default";
-    private static double resolvedCustomLatitude = 45.0;
-
-    // The loaded SERVER ModConfig, captured from ModConfigEvent. Needed to
-    // persist spec changes: NeoForge never writes mod configs back to disk on
-    // unload, so values changed via the screen/commands must be saved manually.
-    private static ModConfig serverConfig;
-
-    // Values received from the server via ConfigSyncPayload, or chosen in the
-    // config screen before a world (and therefore the SERVER spec) is loaded.
-    // They take precedence whenever the spec is not loaded.
+    // Values received from the server via ConfigSyncPayload. On a pure client
+    // they override the local file values for the duration of the session;
+    // on an integrated server the local file stays authoritative.
     private static boolean clientSynced;
-    private static boolean pendingUnsaved;
     private static boolean syncedDaylight = true;
     private static String syncedPresetId = "default";
     private static double syncedCustomLatitude = 45.0;
 
-    private static boolean isValidPreset(Object obj) {
-        if (!(obj instanceof String id)) {
-            return false;
-        }
-        for (LatitudePreset preset : LatitudePreset.values()) {
-            if (preset.id.equalsIgnoreCase(id)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static void onLoad(final ModConfigEvent event) {
-        if (!event.getConfig().getModId().equals(Main.MODID)) {
-            return;
-        }
-        if (event.getConfig().getType() == ModConfig.Type.SERVER) {
-            serverConfig = event.getConfig();
-        }
-        // On world exit the spec unloads and the synced/pending fields become
-        // the source of truth again (main-menu screen). Snapshot the world's
-        // effective values into them so the menu keeps showing the real
-        // settings instead of stale pre-world choices.
-        if (event instanceof ModConfigEvent.Unloading) {
-            syncedDaylight = seasonalDaylight;
-            syncedPresetId = resolvedPresetId;
-            syncedCustomLatitude = resolvedCustomLatitude;
-            return;
-        }
-        // Settings chosen on the main menu (spec was not loaded yet) are written
-        // into the freshly loaded spec so they persist for this world.
-        if (pendingUnsaved && !clientSynced) {
-            SEASONAL_DAYLIGHT.set(syncedDaylight);
-            LATITUDE_PRESET.set(syncedPresetId);
-            LATITUDE.set(syncedCustomLatitude);
-            pendingUnsaved = false;
-        }
+    /** Loads the config file and resolves the effective runtime values. */
+    public static void init() {
+        STORE.loadFromFile();
         reload();
-        if (event instanceof ModConfigEvent.Loading) {
-            saveServerConfig();
-        }
     }
 
-    /** True when values must live in the synced/pending fields (spec absent). */
-    private static boolean useSyncedValues() {
-        return clientSynced || !SPEC.isLoaded();
-    }
-
-    /** Re-reads all spec values into the runtime fields. */
+    /** Re-reads the stored values into the runtime fields. */
     public static void reload() {
         SeasonalSky.invalidateParams();
-        if (useSyncedValues()) {
-            applySyncedValues();
-            return;
-        }
-        seasonalDaylight = SEASONAL_DAYLIGHT.get();
-        resolvedPresetId = LATITUDE_PRESET.get();
-        resolvedCustomLatitude = LATITUDE.get();
-        LatitudePreset preset = LatitudePreset.byId(resolvedPresetId);
-        latitude = preset.degrees() != null ? preset.degrees() : resolvedCustomLatitude;
+        seasonalDaylight = daylightSource();
+        String presetId = presetSource();
+        double customLat = customLatitudeSource();
+        LatitudePreset preset = LatitudePreset.byId(presetId);
+        latitude = preset.degrees() != null ? preset.degrees() : clampLatitude(customLat);
     }
 
-    /**
-     * Writes the current spec values back to solsticecycle-server.toml.
-     * NeoForge never persists mod config values on unload — only the file
-     * watcher writes files — so explicit saves are required. Skipped whenever
-     * the synced/pending values are authoritative (no real file behind them).
-     */
-    private static void saveServerConfig() {
-        if (useSyncedValues()) {
-            return;
-        }
-        try {
-            if (serverConfig != null && serverConfig.getLoadedConfig() != null) {
-                serverConfig.getLoadedConfig().save();
-            }
-        } catch (Throwable ignored) {
-        }
+    private static boolean useSyncedValues() {
+        return clientSynced;
     }
 
-    private static void applySyncedValues() {
-        seasonalDaylight = syncedDaylight;
-        resolvedPresetId = syncedPresetId;
-        resolvedCustomLatitude = syncedCustomLatitude;
-        LatitudePreset preset = LatitudePreset.byId(resolvedPresetId);
-        latitude = preset.degrees() != null ? preset.degrees() : resolvedCustomLatitude;
+    /** True when connected to a dedicated server — config is server-managed and read-only. */
+    public static boolean isServerSynced() {
+        return clientSynced;
     }
 
-    /**
-     * Applies config values received from the server. Used on clients where the
-     * SERVER-type spec is not loaded; setters update the synced copy instead of
-     * writing to the (absent) spec file.
-     */
-    public static void applyServerSync(boolean daylight, String presetId, double customLatitude) {
-        // On an integrated server (singleplayer/LAN host) the SERVER spec is
-        // loaded locally, so keep writing to it; only a pure client relies on
-        // the synced values.
-        clientSynced = !SPEC.isLoaded();
-        syncedDaylight = daylight;
-        syncedPresetId = presetId;
-        syncedCustomLatitude = customLatitude;
-        // Always apply: the payload is the authoritative server state. On a
-        // dedicated client NeoForge's own config sync may already have loaded
-        // the spec (so clientSynced == false), in which case ModConfigEvent
-        // does not necessarily re-fire — the runtime fields must still be
-        // updated from the packet itself.
-        SeasonalSky.invalidateParams();
-        applySyncedValues();
+    private static boolean daylightSource() {
+        return useSyncedValues() ? syncedDaylight : STORE.seasonalDaylight.get();
+    }
+
+    private static String presetSource() {
+        return useSyncedValues() ? syncedPresetId : STORE.latitudePreset.get();
+    }
+
+    private static double customLatitudeSource() {
+        return useSyncedValues() ? syncedCustomLatitude : STORE.customLatitude.get();
+    }
+
+    private static double clampLatitude(double value) {
+        return Math.max(0.0, Math.min(90.0, value));
     }
 
     public static void setSeasonalDaylight(boolean value) {
         if (useSyncedValues()) {
-            syncedDaylight = value;
-            pendingUnsaved = true;
-        } else {
-            SEASONAL_DAYLIGHT.set(value);
+            return;
         }
+        STORE.seasonalDaylight.set(value);
+        STORE.saveToFile();
         reload();
-        saveServerConfig();
     }
 
     public static void setLatitudePreset(String presetId) {
         if (useSyncedValues()) {
-            syncedPresetId = presetId;
-            pendingUnsaved = true;
-        } else {
-            LATITUDE_PRESET.set(presetId);
+            return;
         }
+        STORE.latitudePreset.set(presetId);
+        STORE.saveToFile();
         reload();
-        saveServerConfig();
     }
 
     public static void setCustomLatitude(double value) {
-        value = Math.max(0.0, Math.min(90.0, value));
+        value = clampLatitude(value);
         if (useSyncedValues()) {
-            syncedCustomLatitude = value;
-            pendingUnsaved = true;
-        } else {
-            LATITUDE.set(value);
+            return;
         }
+        STORE.customLatitude.set(value);
+        STORE.saveToFile();
         reload();
-        saveServerConfig();
+    }
+
+    public static void saveStore() {
+        STORE.saveToFile();
     }
 
     public static String latitudePresetId() {
-        return useSyncedValues() ? syncedPresetId : LATITUDE_PRESET.get();
+        return presetSource();
     }
 
     public static double customLatitude() {
-        return useSyncedValues() ? syncedCustomLatitude : LATITUDE.get();
+        return clampLatitude(customLatitudeSource());
     }
 
     /**
-     * Re-reads the server config file from disk and applies any values found.
-     * Used by the {@code /solsticecycle reload} command so admins can edit the
-     * toml and push changes without restarting the server.
-     *
-     * @return true if the file was found and parsed
+     * Applies config values received from the server. On a dedicated client
+     * the synced values override the local file for the session; on an
+     * integrated server the local file stays authoritative.
      */
-    public static boolean reloadFromFile(java.nio.file.Path path) {
-        if (!SPEC.isLoaded() || !java.nio.file.Files.isRegularFile(path)) {
-            return false;
-        }
-        try (com.electronwill.nightconfig.core.file.FileConfig file =
-                     com.electronwill.nightconfig.core.file.FileConfig.builder(path).sync().build()) {
-            file.load();
-            Object daylight = file.get("seasonalDaylight");
-            Object preset = file.get("latitudePreset");
-            Object latitude = file.get("latitude");
-            if (daylight instanceof Boolean b) {
-                SEASONAL_DAYLIGHT.set(b);
-            }
-            if (preset instanceof String id && isValidPreset(id)) {
-                LATITUDE_PRESET.set(id);
-            }
-            if (latitude instanceof Number n) {
-                LATITUDE.set(Math.max(0.0, Math.min(90.0, n.doubleValue())));
-            }
-            reload();
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+    public static void applyServerSync(boolean daylight, String presetId, double customLatitude) {
+        boolean singleplayer = FMLEnvironment.dist == Dist.CLIENT
+                && Minecraft.getInstance().getSingleplayerServer() != null;
+        clientSynced = !singleplayer;
+        syncedDaylight = daylight;
+        syncedPresetId = presetId;
+        syncedCustomLatitude = customLatitude;
+        reload();
+    }
+
+    /** Called when a player leaves a world; local file values apply again. */
+    public static void onClientLogout() {
+        clientSynced = false;
+        reload();
+    }
+
+    /**
+     * Re-reads config/solsticecycle.json from disk and applies the values.
+     * Used by the {@code /solsticecycle reload} command.
+     *
+     * @return true if the file existed and was loaded
+     */
+    public static boolean reloadFromFile() {
+        boolean loaded = STORE.loadFromFile();
+        reload();
+        return loaded;
+    }
+
+    public static java.nio.file.Path configPath() {
+        return CONFIG_PATH;
     }
 
     /** Snapshot of the current effective values for the sync payload. */

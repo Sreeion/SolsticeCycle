@@ -6,7 +6,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.sreeion.solsticecycle.Config;
 import org.sreeion.solsticecycle.Main;
@@ -27,12 +26,9 @@ public final class ConfigCommand {
     private static int reload(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         MinecraftServer server = source.getServer();
-        var path = server.getWorldPath(LevelResource.ROOT)
-                .resolve("serverconfig")
-                .resolve("solsticecycle-server.toml");
-        if (!Config.reloadFromFile(path)) {
+        if (!Config.reloadFromFile()) {
             source.sendFailure(Component.translatable(
-                    "solsticecycle.command.reloadFailed", path.toString()));
+                    "solsticecycle.command.reloadFailed", Config.configPath().toString()));
             return 0;
         }
         broadcast(server);
